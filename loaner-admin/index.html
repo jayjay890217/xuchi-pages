@@ -142,18 +142,22 @@ async function openList() {
 
 async function openOne(id) {
   const m = $("v-main"); m.hidden = false; m.innerHTML = '<div class="empty">讀取申請資料…</div>';
+  loadImgs(id);   // 2026-11-19 加速：照片和資料同時開始讀（以前資料讀完才讀照片，多等 2 秒）
   try { const d = await api("get", { id }); render(d.record, d.fleet); }
   catch (e) { if (e.code === "BAD_PIN") return showLogin(e.message); m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
-const imgCache = {};
+const imgCache = {}, imgBusy = {};
+// 畫面還沒出現也可以先叫：照片回來時，畫面已經在就直接放上去；還沒在就先存著，畫面出來時再放
 function loadImgs(id) {
   ["front", "back", "sign"].forEach(w => {
-    const el = $("im-" + w); if (!el) return;
-    const key = id + w;
-    if (imgCache[key]) { el.src = imgCache[key]; return; }
-    el.style.minHeight = "80px";
-    api("img", { id, which: w }).then(d => { if (d.data) { imgCache[key] = d.data; const e2 = $("im-" + w); if (e2) e2.src = d.data; } }).catch(() => {});
+    const key = id + w, el = $("im-" + w);
+    if (imgCache[key]) { if (el) el.src = imgCache[key]; return; }
+    if (el) el.style.minHeight = "80px";
+    if (imgBusy[key]) return;   // 已經在讀了，不重複叫
+    imgBusy[key] = true;
+    api("img", { id, which: w }).then(d => { if (d.data) { imgCache[key] = d.data; const e2 = $("im-" + w); if (e2 && location.hash.replace(/^#/, "") === id) e2.src = d.data; } })
+      .catch(() => {}).finally(() => { delete imgBusy[key]; });
   });
 }
 
