@@ -120,7 +120,7 @@
    * 手機瀏覽器登入好幾個 Google 帳號也打得開，下載照片也能用。
    * 程式來源：apps-script\View.html；改 View.html 時這裡也要一起改。
    */
-  const API_URL = 'https://script.google.com/macros/s/AKfycbwU884oQ4ycq4G-zH0DgqcxWpi07Ab6DKw95k1Uhcw64vHKUUjjPmSE6vW1KdBEU7zV/exec';
+  const API_URL = 'https://key.xuchi-moto.com/newcar/api/';   // 2026-12-07 搬 GoDaddy
   const RECORD_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^0-9a-f]/g, '').slice(0, 32);
   const WEBAPP_URL = location.origin + location.pathname;
 
