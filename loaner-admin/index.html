@@ -76,7 +76,8 @@ a{color:var(--org)}
 </div>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbwFnh-qXUYky1Ltj6gFHNlSeWi3Hfc3-Rg3rgL08-8kbIooHWIXBCEQATrKVNDOnz6xpA/exec";
+// 2026-12-07 代步車搬到 GoDaddy（舊 Apps Script 會轉過來，這裡直接連新的比較快）
+const API_URL = "https://key.xuchi-moto.com/loaner/";
 // 旭馳工作台帳號（同一套帳號）；pin 欄位現在放的是工作台登入憑證，每天清晨 4 點失效
 const AUTH_API = "https://key.xuchi-moto.com/auth/";
 const TOKEN_KEY = "xuchi_desk_loaner";
@@ -171,7 +172,8 @@ function render(r, fleet) {
           ["還車完成", r.returnedAt], ["還車店家備註", r.returnNote]])}
     <div class="pics"><img id="im-front" alt="駕照正面"><img id="im-back" alt="駕照反面"></div>
     <div class="sign"><img id="im-sign" alt="簽名"></div>
-    ${r.pdf ? `<a href="${esc(r.pdf)}" target="_blank" rel="noopener">開啟合約 PDF（需登入 xcgssystem）↗</a>` : `<span style="color:var(--dim);font-size:13px">合約 PDF 產生中，約 1 分鐘後重新整理即可看到</span>`}
+    <button class="btn ghost" id="printC" type="button">查看／列印合約</button>
+    ${r.pdf ? `<a href="${esc(r.pdf)}" target="_blank" rel="noopener" style="font-size:13px">舊版雲端合約 PDF（需登入 xcgssystem）↗</a>` : ""}
   </div>`;
 
   if (r.status === "申請中") {
@@ -189,6 +191,7 @@ function render(r, fleet) {
   m.innerHTML = html;
   loadImgs(r.id);
   $("toList").addEventListener("click", () => { history.pushState("", "", location.pathname); openList(); });
+  $("printC").addEventListener("click", () => printContract(r));
 
   const f = $("act"); if (!f) return;
   f.addEventListener("submit", async e => {
@@ -208,6 +211,37 @@ function render(r, fleet) {
       msg.className = "msg err"; msg.textContent = err.message; go.disabled = false;
     }
   });
+}
+
+// 2026-12-07 合約：用申請時存下的條款＋駕照＋簽名直接畫出來，按「列印／存成 PDF」
+async function printContract(r) {
+  const w = window.open("", "_blank");
+  if (!w) { alert("請允許這個網頁開新視窗"); return; }
+  w.document.write("<p style='font-family:sans-serif'>合約讀取中…</p>");
+  try {
+    const pic = async k => imgCache[r.id + k] || (imgCache[r.id + k] = (await api("img", { id: r.id, which: k })).data || "");
+    const [front, back, sign] = await Promise.all(["front", "back", "sign"].map(pic));
+    const terms = r.terms || (await api("terms")).terms || [];
+    const img = (src, cls) => src ? `<img class="${cls}" src="${src}">` : `<span class="no">（沒有照片）</span>`;
+    w.document.open();
+    w.document.write(`<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><title>代步車合約_${esc(r.id)}</title>
+<style>body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;max-width:720px;margin:24px auto;padding:0 24px;color:#111;line-height:1.7}
+h1{text-align:center;font-size:24px;margin:8px 0 4px}h2{font-size:17px;margin:22px 0 6px;border-bottom:2px solid #ff8a00}
+table{border-collapse:collapse;width:100%}td{border:1px solid #999;padding:6px 10px}td:first-child{width:30%;background:#f4f4f4}
+.lic{width:300px;max-width:48%;margin:4px 8px 4px 0;border:1px solid #ccc;vertical-align:top}.sig{width:240px;border-bottom:1px solid #333}
+.no{color:#999}.bar{text-align:right}.bar button{font-size:16px;padding:8px 18px;cursor:pointer}@media print{.bar{display:none}}</style></head><body>
+<div class="bar"><button onclick="print()">列印／存成 PDF</button></div>
+<h1>旭馳車業　代步車借用合約書</h1>
+<p>合約編號：${esc(r.id)}　　簽署時間：${esc(r.appliedAt)}</p>
+<table><tr><td>承租人姓名</td><td>${esc(r.name)}</td></tr><tr><td>身分證字號</td><td>${esc(r.idNo)}</td></tr>
+<tr><td>手機</td><td>${esc(r.phone)}</td></tr><tr><td>維修車輛車牌</td><td>${esc(r.repairPlate)}</td></tr>
+${r.loanerPlate ? `<tr><td>代步車車牌</td><td>${esc(r.loanerPlate)}</td></tr>` : ""}</table>
+<h2>合約條款</h2><ol>${terms.map(t => `<li>${esc(t)}</li>`).join("")}</ol>
+<h2>駕照影像</h2><div>${img(front, "lic")}${img(back, "lic")}</div>
+<h2>承租人簽名（已閱讀並同意以上條款）</h2>${img(sign, "sig")}
+</body></html>`);
+    w.document.close();
+  } catch (e) { w.document.body.textContent = "讀取失敗：" + e.message; }
 }
 
 if (API_URL.startsWith("PASTE_")) { $("v-main").hidden = false; $("v-main").innerHTML = '<div class="empty">系統尚未設定完成</div>'; }
